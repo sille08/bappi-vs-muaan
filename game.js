@@ -81,7 +81,7 @@ function localAct(action, data = {}) {
   const spent = g.minutes && g.turn_at ? now - g.turn_at : 0;
   const end = (w, why) => { g.winner = w; g.reason = why; g.turn_at = null; local.score[w]++; };
   g.version++;
-  if (action === "new") local.game = freshGame(g.winner ? g.num + 1 : g.num, g.winner ? other(g.white) : g.white, data.minutes, g.version);
+  if (action === "new") local.game = freshGame(g.winner ? g.num + 1 : g.num, data.white || (g.winner ? other(g.white) : g.white), data.minutes, g.version);
   else if (action === "react") local.reaction = { by: turn, e: data.e, at: now };
   else if (action === "move") {
     if (g.minutes) g[key] -= spent;
@@ -266,9 +266,12 @@ function draw() {
   tick();
 }
 let claimed = 0;
+const sideBtn = document.createElement("button");
+sideBtn.textContent = "White or Black?"; $("timer").before(sideBtn);
 function tick() {
   if (!S) return;
   const g = G(), me = online ? S.me : "dad";
+  sideBtn.hidden = g.moves.length > 0; sideBtn.disabled = busy;
   for (const [id, side] of [["topk", other(me)], ["botk", me]]) {
     const el = $(id); el.hidden = !g.minutes; if (!g.minutes) continue;
     const running = !g.winner && g.turn_at && turnSide() === side;
@@ -287,10 +290,16 @@ function ask(title, text, options) {
   }));
   $("dlg").showModal();
 }
-const pickTimer = () => ask(G().winner ? "Start the next game" : "Set a timer",
+const pickTimer = white => ask(G().winner ? "Start the next game" : "Set a timer",
   "No timer is best when you play a move here and there. A timer is for when you are both online.",
-  [["No timer", () => act("new", { minutes: null }), 1], ...[5, 10, 20].map(m => [`${m} min each`, () => act("new", { minutes: m })])]);
-$("again").onclick = $("timer").onclick = pickTimer;
+  [["No timer", () => act("new", { minutes: null, white }), 1], ...[5, 10, 20].map(m => [`${m} min each`, () => act("new", { minutes: m, white })])]);
+// Who gets the white pieces? White always moves first.
+const pickSide = then => ask("Choose your colour", "White moves first.", online
+  ? [["I'll be White", () => then(S.me)], ["I'll be Black", () => then(other(S.me))]]
+  : [[`${name("dad")} is White`, () => then("dad")], [`${name("kid")} is White`, () => then("kid")]]);
+$("again").onclick = () => pickSide(pickTimer);
+$("timer").onclick = () => pickTimer(G().white);
+sideBtn.onclick = () => pickSide(white => act("new", { minutes: G().minutes, white }));
 $("undo").onclick = () => act("undo_ask");
 $("draw").onclick = () => ask("Offer a draw?", "The game ends with no winner if you both agree.", [["Offer draw", () => act("draw_ask"), 1], ["Keep playing"]]);
 $("resign").onclick = () => ask("Give up this game?", `${name(other(online ? S.me : turnSide()))} gets the point.`, [["Keep playing", null, 1], ["Resign", () => act("resign")]]);
