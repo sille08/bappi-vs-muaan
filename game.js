@@ -1,6 +1,7 @@
 import { Chess } from "https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js";
 import { settings as cfg } from "./settings.js";
 import { config } from "./config.js";
+import { openReplay } from "./replay.js";
 
 const $ = id => document.getElementById(id);
 const other = s => (s === "dad" ? "kid" : "dad");
@@ -79,7 +80,8 @@ function localAct(action, data = {}) {
   const g = local.game, n = g.moves.length, now = Date.now();
   const turn = n % 2 ? other(g.white) : g.white, key = n % 2 ? "black_ms" : "white_ms";
   const spent = g.minutes && g.turn_at ? now - g.turn_at : 0;
-  const end = (w, why) => { g.winner = w; g.reason = why; g.turn_at = null; local.score[w]++; };
+  const end = (w, why) => { g.winner = w; g.reason = why; g.turn_at = null; local.score[w]++;
+    local.past = [{ num: g.num, white: g.white, moves: [...g.moves], winner: w, reason: why }, ...(local.past || [])].slice(0, 100); };
   g.version++;
   if (action === "new") local.game = freshGame(g.winner ? g.num + 1 : g.num, data.white || (g.winner ? other(g.white) : g.white), data.minutes, g.version);
   else if (action === "react") local.reaction = { by: turn, e: data.e, at: now };
@@ -277,6 +279,7 @@ sideBtn.textContent = "White or Black?"; $("timer").before(sideBtn);
 function tick() {
   if (!S) return;
   const g = G(), me = online ? S.me : "dad";
+  replayBtn.hidden = !(S.score.dad + S.score.kid + S.score.draw);
   sideBtn.hidden = g.moves.length > 0; sideBtn.disabled = busy;
   for (const [id, side] of [["topk", other(me)], ["botk", me]]) {
     const el = $(id); el.hidden = !g.minutes; if (!g.minutes) continue;
@@ -316,6 +319,19 @@ $("react").append(...cfg.reactions.map(e => {
   const b = document.createElement("button"); b.textContent = e; b.setAttribute("aria-label", `Send ${e}`);
   b.onclick = () => { if (!S || busy) return; if (online) fly(e); act("react", { e }); }; return b;
 }));
+
+// ---------- Replay ----------
+const replayBtn = document.createElement("button");
+replayBtn.textContent = "Replay a game"; replayBtn.hidden = true; $("again").after(replayBtn);
+replayBtn.onclick = async () => {
+  replayBtn.disabled = true;
+  try {
+    const games = online ? await rpc("chess_history", { p_token: token }) : local.past || [];
+    if (games.length) openReplay({ Chess, piece, name, me: online ? S.me : "dad", games });
+    else ask("No games to replay yet", "Finish a game first.", [["Okay", null, 1]]);
+  } catch { ask("Couldn't open the replay", "The internet may be weak. Try again in a moment.", [["Okay", null, 1]]); }
+  replayBtn.disabled = false;
+};
 
 // ---------- Start ----------
 document.documentElement.style.setProperty("--lt", cfg.lightSquares);
