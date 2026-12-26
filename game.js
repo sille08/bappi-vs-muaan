@@ -111,7 +111,7 @@ function accept(s) {
     try { for (const m of G().moves) chess.move(m); } catch { console.warn("Could not read a saved move"); }
     if (!old || old.game.moves.join() !== G().moves.join()) { sel = null; if ($("prom").open) $("prom").close(); }
     if (old && G().winner && !old.game.winner) play("win");
-    else if (old && G().moves.length > old.game.moves.length && !(online && turnSide() !== S.me)) noise();
+    else if (old && G().moves.length > old.game.moves.length && !(online && turnSide() !== S.me)) { noise(); if (online) popUp(chess.inCheck() ? "Check! Your turn" : "Your turn!"); }
   }
   if (s.reaction && s.reaction.at > lastReact) {
     if (old && (!online || s.reaction.by !== s.me)) fly(s.reaction.e);
@@ -119,6 +119,12 @@ function accept(s) {
   }
   draw();
 }
+// The big message when the other player has moved. It fades by itself and never blocks a tap.
+const pop = document.createElement("div");
+pop.style.cssText = "position:fixed;left:50%;top:42%;width:max-content;max-width:90vw;transform:translate(-50%,-50%);z-index:9;pointer-events:none;background:#ffd84a;color:#2b2140;font-size:34px;font-weight:700;line-height:1.15;text-align:center;padding:18px 28px;border-radius:22px;box-shadow:0 10px 40px #000a";
+pop.hidden = true; pop.setAttribute("aria-hidden", "true"); document.body.append(pop);
+let popTimer;
+function popUp(text) { pop.textContent = text; pop.hidden = false; clearTimeout(popTimer); popTimer = setTimeout(() => { pop.hidden = true; }, 2500); }
 function noise() {
   const m = chess.history().at(-1) || "";
   play(/[+#]/.test(m) ? "check" : m.includes("x") ? "capture" : "move");
